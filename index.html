@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能用药与疾病教育助手</title>
+    <style>
+        :root {
+            /* 保持与上一版一致的医疗蓝配色，但稍微温暖一点，亲和患者 */
+            --primary-color: #0066cc;
+            --primary-light: #e6f0fa;
+            --text-color: #333;
+            --border-color: #ddd;
+            --card-bg: #ffffff;
+            --accent-green: #28a745; /* 用于生活方式建议 */
+            --accent-red: #dc3545;   /* 用于警示 */
+            --accent-orange: #fd7e14; /* 用于饮食 */
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            line-height: 1.6;
+            color: var(--text-color);
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        /* 左侧控制栏 */
+        .control-panel {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            position: sticky;
+            top: 20px;
+        }
+
+        /* 右侧展示区 - 模拟A4纸张效果 */
+        .preview-panel {
+            background: white;
+            min-height: 600px;
+            padding: 40px;
+            border-radius: 2px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            position: relative;
+        }
+
+        h1 {
+            font-size: 1.2rem;
+            color: var(--primary-color);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #555;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 0.95rem;
+        }
+
+        input:focus {
+            border-color: var(--primary-color);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+        }
+
+        button {
+            width: 100%;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+
+        button:hover { background-color: #0052a3; }
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+
+        .api-input {
+            font-size: 0.8rem;
+            background: #fff8e1;
+            border-color: #ffe0b2;
+            margin-bottom: 20px;
+        }
+
+        /* 生成内容的样式 (Markdown 渲染后) */
+        .education-content h2 {
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 8px;
+            color: var(--primary-color);
+            font-size: 1.4rem;
+            margin-top: 25px;
+        }
+
+        .education-content h3 {
+            color: #444;
+            font-size: 1.1rem;
+            margin-top: 15px;
+            background-color: #f8f9fa;
+            padding: 8px;
+            border-left: 4px solid var(--primary-color);
+            border-radius: 0 4px 4px 0;
+        }
+
+        /* 特定板块颜色区分 */
+        .section-medication h3 { border-left-color: var(--primary-color); }
+        .section-lifestyle h3 { border-left-color: var(--accent-green); background-color: #f0fff4; }
+        .section-diet h3 { border-left-color: var(--accent-orange); background-color: #fff8f0; }
+        .section-warning h3 { border-left-color: var(--accent-red); background-color: #fff5f5; color: #a00; }
+
+        .education-content ul { padding-left: 20px; }
+        .education-content li { margin-bottom: 6px; }
+
+        .placeholder-text {
+            color: #999;
+            text-align: center;
+            margin-top: 100px;
+            font-style: italic;
+        }
+
+        .spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid #fff;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            display: none;
+        }
+        
+        .header-actions {
+            position: absolute;
+            top: 20px;
+            right: 40px;
+        }
+        
+        .btn-print {
+            background: white;
+            color: #333;
+            border: 1px solid #ddd;
+            width: auto;
+            padding: 5px 15px;
+            font-size: 0.9rem;
+        }
+        .btn-print:hover { background: #f0f0f0; }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+            .preview-panel { min-height: 400px; }
+        }
+
+        /* 打印样式优化 */
+        @media print {
+            .control-panel, .header-actions { display: none; }
+            .container { display: block; }
+            .preview-panel { box-shadow: none; padding: 0; }
+            body { background: white; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="control-panel">
+        <h1>🩺 药师宣教生成器</h1>
+        
+        <div class="form-group">
+            <input type="password" id="apiKey" class="api-input" placeholder="输入 SiliconFlow API Key (必填)">
+        </div>
+
+        <div class="form-group">
+            <label>确诊疾病 (诊断)</label>
+            <input type="text" id="disease" placeholder="例如：2型糖尿病、高血压">
+        </div>
+
+        <div class="form-group">
+            <label>处方药品</label>
+            <input type="text" id="medication" placeholder="例如：二甲双胍片、硝苯地平">
+        </div>
+
+        <div class="form-group">
+            <label>患者特征 (选填)</label>
+            <input type="text" id="patientInfo" placeholder="例如：65岁男性，有胃病史">
+        </div>
+
+        <div class="form-group">
+            <label>重点强调</label>
+            <select id="focusArea">
+                <option value="standard">标准均衡</option>
+                <option value="diet">强调饮食控制</option>
+                <option value="compliance">强调按时服药</option>
+                <option value="side_effects">强调副作用监测</option>
+            </select>
+        </div>
+
+        <button id="generateBtn" onclick="generateEducation()">
+            <div class="spinner" id="loadingSpinner"></div>
+            <span>生成宣教单</span>
+        </button>
+
+        <p style="font-size: 0.75rem; color: #888; margin-top: 15px; text-align: center;">
+            *生成内容经大模型处理，药师打印前请务必审核。
+        </p >
+    </div>
+
+    <div class="preview-panel" id="printArea">
+        <div class="header-actions">
+            <button class="btn-print" onclick="window.print()">🖨️ 打印/保存PDF</button>
+        </div>
+
+        <div id="resultContent" class="education-content">
+            <div style="text-align: center; border-bottom: 2px solid #eee; padding-bottom: 20px; margin-bottom: 20px;">
+                <h2 style="margin:0; color: #333; border:none;">患者用药教育与健康指导单</h2>
+                <p style="color: #666; font-size: 0.9rem; margin-top: 5px;">让专业的药学服务守护您的健康</p >
+            </div>
+            
+            <div class="placeholder-text">
+                请在左侧输入疾病和药品信息<br>点击生成获取个性化指导
+            </div>
+        </div>
+        
+        <div id="footerInfo" style="margin-top: 50px; border-top: 1px solid #eee; padding-top: 15px; display:none;">
+            <p style="font-size: 0.8rem; color: #999; text-align: center;">
+                本指导单由 AI 辅助生成，仅供参考。如有不适，请立即就医。<br>
+                生成时间：<span id="genTime"></span>
+            </p >
+        </div>
+    </div>
+</div>
+
+<script>
+    async function generateEducation() {
+        // 1. 获取 DOM 元素
+        const apiKey = document.getElementById('apiKey').value.trim();
+        const disease = document.getElementById('disease').value.trim();
+        const medication = document.getElementById('medication').value.trim();
+        const patientInfo = document.getElementById('patientInfo').value.trim();
+        const focusArea = document.getElementById('focusArea').value;
+        
+        const outputDiv = document.getElementById('resultContent');
+        const footerDiv = document.getElementById('footerInfo');
+        const btn = document.getElementById('generateBtn');
+        const spinner = document.getElementById('loadingSpinner');
+
+        // 2. 校验
+        if (!apiKey) { alert('请输入 API Key'); return; }
+        if (!disease || !medication) { alert('请输入疾病名称和药品名称'); return; }
+
+        // 3. UI Loading 状态
+        btn.disabled = true;
+        btn.querySelector('span').innerText = '正在撰写...';
+        spinner.style.display = 'block';
+        outputDiv.innerHTML = '<div style="text-align:center; padding:50px; color:#666;">正在调用 DeepSeek-V3.2 思考医学逻辑...</div>';
+
+        // 4. 构建 Prompt (核心：强制结构化输出)
+        // 这里的 Prompt 设计非常关键，要求 AI 返回 HTML 片段或者易于解析的 Markdown
+        const systemPrompt = `你是一名三甲医院的资深临床药师。你的任务是为患者撰写一份通俗易懂、科学严谨的《用药与健康指导单》。
+        
+【要求】：
+1. 语言风格：温暖、鼓励性、通俗（类似小学6年级阅读水平），避免过多生涩术语。
+2. **结构必须严格遵循以下 HTML 标签结构**（不要返回 Markdown，直接返回带样式的 HTML 片段，不要包含 html/head/body 标签）：
+
+请按此模板生成内容：
+
+<div class="section-medication">
+    <h2>💊 您的用药指南 (${medication})</h2>
+    <h3>怎么吃才正确？</h3>
+    <p>[详细说明用法用量、服用时间（餐前/后）、漏服处理]</p >
+    <h3>需要注意什么？</h3>
+    <p>[常见副作用及应对、药物相互作用提醒]</p >
+</div>
+
+<div class="section-lifestyle">
+    <h2>🩺 疾病护理小贴士 (${disease})</h2>
+    <h3>生活方式</h3>
+    <ul>
+        <li>[建议1]</li>
+        <li>[建议2]</li>
+    </ul>
+</div>
+
+<div class="section-diet">
+    <h3>🥗 饮食建议</h3>
+    <ul>
+        <li>[宜食]</li>
+        <li>[忌口/少食]</li>
+    </ul>
+</div>
+
+<div class="section-warning">
+    <h3>🚨 出现这些情况请就医</h3>
+    <p>[列出严重不良反应或病情加重的信号]</p >
+</div>
+
+【患者背景】：${patientInfo || "普通患者"}
+【重点侧重】：${focusArea === 'diet' ? '请着重详细描写饮食禁忌' : focusArea === 'compliance' ? '请着重强调按疗程服药的重要性' : '均衡建议'}
+`;
+
+        // 5. 调用 API
+        try {
+            const response = await fetch('https://api.siliconflow.cn/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${apiKey}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: "deepseek-ai/DeepSeek-V3.2",
+                    messages: [
+                        { role: "system", content: systemPrompt },
+                        { role: "user", content: `患者诊断：${disease}，使用药物：${medication}` }
+                    ],
+                    stream: false,
+                    max_tokens: 2048,
+                    temperature: 0.6 // 稍微高一点点，让语言更自然温和，但仍需准确
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.choices && data.choices[0]) {
+                let aiContent = data.choices[0].message.content;
+                
+                // 清理可能存在的 Markdown 代码块标记 (```html ... ```)
+                aiContent = aiContent.replace(/```html/g, '').replace(/```/g, '');
+                
+                // 渲染结果
+                const headerHtml = `
+                    <div style="text-align: center; border-bottom: 2px solid #eee; padding-bottom: 20px; margin-bottom: 20px;">
+                        <h1 style="margin:0; color: #333; font-size:1.8rem; justify-content:center;">用药与健康指导单</h1>
+                        <p style="color: #666; font-size: 1rem; margin-top: 5px;">
+                            <strong>患者信息：</strong>${patientInfo || "---"} &nbsp;|&nbsp; 
+                            <strong>诊断：</strong>${disease}
+                        </p >
+                    </div>
+                `;
+                
+                outputDiv.innerHTML = headerHtml + aiContent;
+                
+                // 显示页脚时间
+                footerDiv.style.display = 'block';
+                document.getElementById('genTime').innerText = new Date().toLocaleString();
+            } else {
+                throw new Error('API 返回数据为空');
+            }
+
+        } catch (err) {
+            outputDiv.innerHTML = `<div style="color:red; text-align:center;">生成失败: ${err.message}</div>`;
+        } finally {
+            btn.disabled = false;
+            btn.querySelector('span').innerText = '重新生成';
+            spinner.style.display = 'none';
+        }
+    }
+</script>
+
+</body>
+</html>
